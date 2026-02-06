@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAC to IPv6 (EUI-64) Converter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 text-slate-800">
+
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden border border-slate-200">
+        
+        <!-- Header -->
+        <div class="bg-indigo-600 p-6 text-white">
+            <h1 class="text-2xl font-bold flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                </svg>
+                EUI-64 Converter
+            </h1>
+            <p class="text-indigo-100 mt-2 text-sm opacity-90">Convert Layer 2 MAC Addresses to Layer 3 IPv6 Addresses using the EUI-64 interface ID algorithm.</p>
+        </div>
+
+        <!-- Main Content -->
+        <div class="p-8 space-y-8">
+
+            <!-- Inputs -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- MAC Input -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-semibold text-slate-600 uppercase tracking-wider">MAC Address</label>
+                    <input type="text" id="macInput" placeholder="00:0C:29:4F:8E:35" 
+                           class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-lg rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-3 mono shadow-sm transition-all"
+                           oninput="calculateEUI64()">
+                    <p class="text-xs text-slate-500">Supports colon (:), dash (-), or no separators.</p>
+                </div>
+
+                <!-- Prefix Input -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-semibold text-slate-600 uppercase tracking-wider">IPv6 Prefix (CIDR)</label>
+                    <input type="text" id="prefixInput" value="fe80::" 
+                           class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-lg rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-3 mono shadow-sm transition-all"
+                           oninput="calculateEUI64()">
+                    <p class="text-xs text-slate-500">Default is Link-Local (fe80::).</p>
+                </div>
+            </div>
+
+            <!-- Error Message -->
+            <div id="errorMessage" class="hidden p-4 mb-4 text-sm text-red-700 bg-red-100 rounded-lg border border-red-200" role="alert">
+                <span class="font-medium">Invalid MAC Address!</span> Please ensure it contains 12 hexadecimal characters.
+            </div>
+
+            <!-- Result Section -->
+            <div id="resultSection" class="hidden transition-all duration-300 ease-in-out">
+                <div class="bg-slate-800 rounded-xl p-6 shadow-inner relative group">
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Generated IPv6 Address</label>
+                    
+                    <div class="flex items-center justify-between">
+                        <span id="ipv6Result" class="mono text-2xl md:text-3xl text-emerald-400 break-all font-bold"></span>
+                        
+                        <button onclick="copyToClipboard()" class="ml-4 p-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-white transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500" title="Copy to clipboard">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Toast Notification -->
+                    <div id="copyToast" class="absolute top-2 right-2 bg-emerald-500 text-white text-xs py-1 px-3 rounded shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none">
+                        Copied!
+                    </div>
+                </div>
+
+                <!-- Step by Step Breakdown -->
+                <div class="mt-8 border-t border-slate-200 pt-6">
+                    <h3 class="text-lg font-semibold text-slate-800 mb-4">Calculation Breakdown</h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                        
+                        <!-- Step 1 -->
+                        <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="bg-indigo-100 text-indigo-700 w-6 h-6 flex items-center justify-center rounded-full font-bold text-xs">1</span>
+                                <span class="font-semibold text-slate-700">Split & Insert</span>
+                            </div>
+                            <p class="text-slate-500 mb-2">Split MAC in half and insert <code class="bg-yellow-100 px-1 rounded text-yellow-800">FFFE</code> in the middle.</p>
+                            <div class="mono text-xs bg-slate-50 p-2 rounded break-all">
+                                <span class="text-slate-400" id="step1-part1"></span>
+                                <span class="text-yellow-600 font-bold">FFFE</span>
+                                <span class="text-slate-400" id="step1-part2"></span>
+                            </div>
+                        </div>
+
+                        <!-- Step 2 -->
+                        <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="bg-indigo-100 text-indigo-700 w-6 h-6 flex items-center justify-center rounded-full font-bold text-xs">2</span>
+                                <span class="font-semibold text-slate-700">Bit Flip (U/L)</span>
+                            </div>
+                            <p class="text-slate-500 mb-2">Invert the 7th bit of the first byte (Universal/Local bit).</p>
+                            <div class="mono text-xs bg-slate-50 p-2 rounded">
+                                Original: <span id="step2-orig" class="text-red-500 font-bold"></span> 
+                                <span class="mx-1">→</span> 
+                                Flipped: <span id="step2-new" class="text-emerald-500 font-bold"></span>
+                            </div>
+                        </div>
+
+                         <!-- Step 3 -->
+                         <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="bg-indigo-100 text-indigo-700 w-6 h-6 flex items-center justify-center rounded-full font-bold text-xs">3</span>
+                                <span class="font-semibold text-slate-700">Final Format</span>
+                            </div>
+                            <p class="text-slate-500 mb-2">Combine with prefix and format into groups.</p>
+                            <div class="mono text-xs bg-slate-50 p-2 rounded">
+                                <span id="step3-prefix" class="text-slate-400"></span><span id="step3-suffix" class="text-slate-800 font-semibold"></span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+             <!-- Placeholder State -->
+             <div id="placeholderState" class="text-center py-12 text-slate-400">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto mb-4 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                <p>Enter a MAC address above to begin.</p>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        function calculateEUI64() {
+            const macInput = document.getElementById('macInput').value.trim();
+            const prefixInput = document.getElementById('prefixInput').value.trim() || 'fe80::';
+            const resultSection = document.getElementById('resultSection');
+            const placeholderState = document.getElementById('placeholderState');
+            const errorMessage = document.getElementById('errorMessage');
+
+            // 1. Clean MAC: Remove separators and non-hex chars
+            const cleanMac = macInput.replace(/[^0-9A-Fa-f]/g, '');
+
+            if (cleanMac.length === 0) {
+                resultSection.classList.add('hidden');
+                placeholderState.classList.remove('hidden');
+                errorMessage.classList.add('hidden');
+                return;
+            }
+
+            if (cleanMac.length !== 12) {
+                resultSection.classList.add('hidden');
+                placeholderState.classList.add('hidden');
+                errorMessage.classList.remove('hidden');
+                return;
+            }
+
+            // Valid MAC found, hide errors
+            errorMessage.classList.add('hidden');
+            placeholderState.classList.add('hidden');
+            resultSection.classList.remove('hidden');
+
+            // 2. Split MAC
+            const left = cleanMac.substring(0, 6);
+            const right = cleanMac.substring(6, 12);
+
+            // 3. EUI-64 Insert FFFE
+            // Intermediate: 000C29 FFFE 4F8E35
+            
+            // 4. Bit Flip on First Byte
+            // Get first byte (2 chars)
+            let firstByteHex = left.substring(0, 2);
+            let firstByteInt = parseInt(firstByteHex, 16);
+            
+            // Toggle 7th bit (mask 00000010 = 0x02)
+            // XOR with 2 flips the bit representing value 2 (which is the 7th bit in network order)
+            let newFirstByteInt = firstByteInt ^ 0x02;
+            
+            // Pad start to ensure 00 format
+            let newFirstByteHex = newFirstByteInt.toString(16).toUpperCase().padStart(2, '0');
+
+            // Reconstruct the modified left side
+            const modifiedLeft = newFirstByteHex + left.substring(2);
+            
+            // 5. Construct full Interface ID
+            const interfaceID = modifiedLeft + 'FFFE' + right;
+            
+            // 6. Format as IPv6 groups (xxxx:xxxx:xxxx:xxxx)
+            const g1 = interfaceID.substring(0, 4);
+            const g2 = interfaceID.substring(4, 8);
+            const g3 = interfaceID.substring(8, 12);
+            const g4 = interfaceID.substring(12, 16);
+            
+            const suffix = `${g1}:${g2}:${g3}:${g4}`;
+
+            // 7. Clean prefix
+            let cleanPrefix = prefixInput;
+            if (!cleanPrefix.endsWith(':')) {
+                // If user typed 'fe80', add '::'
+                // If user typed '2001:db8::', leave it
+                if (cleanPrefix.indexOf('::') === -1) {
+                     cleanPrefix += '::';
+                } else if (!cleanPrefix.endsWith(':')) {
+                    // ends with number e.g. 2001::1
+                    cleanPrefix += ':';
+                }
+            } else if (cleanPrefix.endsWith(':') && !cleanPrefix.endsWith('::')) {
+                // ends with single colon? typically invalid unless followed by part, but we assume they mean separator
+            }
+            
+            const finalIP = (cleanPrefix + suffix).toLowerCase();
+
+            // --- Update UI ---
+            document.getElementById('ipv6Result').textContent = finalIP;
+
+            // Breakdown
+            document.getElementById('step1-part1').textContent = left.toUpperCase();
+            document.getElementById('step1-part2').textContent = right.toUpperCase();
+            
+            document.getElementById('step2-orig').textContent = firstByteHex.toUpperCase();
+            document.getElementById('step2-new').textContent = newFirstByteHex.toUpperCase();
+
+            document.getElementById('step3-prefix').textContent = cleanPrefix.toLowerCase();
+            document.getElementById('step3-suffix').textContent = suffix.toLowerCase();
+        }
+
+        function copyToClipboard() {
+            const text = document.getElementById('ipv6Result').textContent;
+            
+            // Create temporary element
+            const el = document.createElement('textarea');
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+
+            // Show toast
+            const toast = document.getElementById('copyToast');
+            toast.classList.remove('opacity-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
